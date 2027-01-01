@@ -170,6 +170,7 @@ func setJwtCookie(c *fiber.Ctx, jwtKey string, name string, number string, admin
 		"name":   name,
 		"number": number,
 		"admin":  admin,
+		"exp":    time.Now().Add(30 * 24 * time.Hour).Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	t, err := token.SignedString([]byte(jwtKey))

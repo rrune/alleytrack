@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/limiter"
 	jwtware "github.com/gofiber/jwt/v3"
 	"github.com/gofiber/template/html/v2"
 	"github.com/golang-jwt/jwt/v4"
@@ -30,12 +31,13 @@ func Init(alleycat *models.Alleycat, data *data.Data) (err error) {
 
 	app := fiber.New(fiber.Config{
 		Views:       engine,
-		ProxyHeader: fiber.HeaderXForwardedFor,
+		ProxyHeader: "X-Real-IP", // set by nginx, clients can fake X-Forwarded-For
 	})
 
 	// jwt middleware for participants
 	pAuth := jwtware.New(jwtware.Config{
 		ErrorHandler: func(c *fiber.Ctx, err error) error {
+			c.ClearCookie("JWT")
 			return c.Redirect("/login?path=" + c.Path())
 		},
 		TokenLookup:   "cookie:JWT",
@@ -46,6 +48,7 @@ func Init(alleycat *models.Alleycat, data *data.Data) (err error) {
 	// jwt middleware for admin
 	aAuth := jwtware.New(jwtware.Config{
 		ErrorHandler: func(c *fiber.Ctx, err error) error {
+			c.ClearCookie("JWT")
 			return c.Redirect("/adminlogin?path=" + c.Path())
 		},
 		TokenLookup:   "cookie:JWT",
@@ -66,11 +69,11 @@ func Init(alleycat *models.Alleycat, data *data.Data) (err error) {
 	// api
 	app.Get("/isNumberTaken/:number", r.IsNumerTaken)
 	app.Post("/signup", r.HandleSignUp)
-	app.Post("/login", r.HandleLogin)
+	app.Post("/login", limiter.New(limiter.Config{Max: 10, Expiration: time.Minute}), r.HandleLogin)
 
 	// admin
 	app.Get("/adminlogin", r.AdminLogin)
-	app.Post("/adminlogin", r.HandleAdminLogin)
+	app.Post("/adminlogin", limiter.New(limiter.Config{Max: 10, Expiration: time.Minute}), r.HandleAdminLogin)
 	admin := app.Group("/admin", aAuth)
 	admin.Use(func(c *fiber.Ctx) error {
 		user := c.Locals("user").(*jwt.Token)

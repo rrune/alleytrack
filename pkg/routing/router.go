@@ -77,7 +77,7 @@ func Init(alleycat *models.Alleycat, data *data.Data) (err error) {
 		claims := user.Claims.(jwt.MapClaims)
 
 		if !claims["admin"].(bool) {
-			c.SendStatus(fiber.StatusUnauthorized)
+			return c.SendStatus(fiber.StatusUnauthorized)
 		}
 		return c.Next()
 	})
